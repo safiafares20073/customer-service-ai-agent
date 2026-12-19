@@ -1,0 +1,32 @@
+# Separate FREE Blueprint. Do NOT select the repository's existing render.yaml.
+# Add SUPABASE_URL / PUBLIC_DEMO_LEDGER_ID and server-only secrets in Render
+# settings after approval; see docs/PUBLIC_DEMO_DEPLOYMENT.md. No disk or paid DB.
+previews:
+  generation: "off"
+services:
+  - type: web
+    name: customer-service-public-demo
+    runtime: docker
+    plan: free
+    numInstances: 1
+    autoDeployTrigger: "off"
+    dockerfilePath: ./deployment/public-demo.Dockerfile
+    dockerContext: .
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: PUBLIC_DEMO
+        value: "true"
+      - key: APP_ENV
+        value: public-demo
+      - key: PUBLIC_DEMO_MODE
+        value: openai
+      - key: PUBLIC_DEMO_PAID_ENABLED
+        value: "false"
+      - key: PUBLIC_DEMO_APPROVAL_UNTIL
+        value: "0"
+      - key: PUBLIC_DEMO_DAILY_REQUESTS
+        value: "100"
+      - key: PUBLIC_DEMO_SESSION_REQUESTS
+        value: "20"
+      - key: PORT
+        value: "10000"

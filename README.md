@@ -4,7 +4,108 @@ LLM4Yemen Track B — Week 5 capstone. One bounded OpenAI agent discovers and ca
 seven tools through the official MCP Python SDK, with SQLite memory, authorization,
 audit logging, cost tracking and a bilingual Streamlit interface.
 
-**Demo:** https://yemen-customer-service-review-production.up.railway.app
+**Existing invite-only Railway app:** https://yemen-customer-service-review-production.up.railway.app
+
+## Separate public demo (no sign-in)
+
+A separate **OpenAI-powered natural-language** Streamlit + genuine MCP demo is
+prepared for **Render Free + Supabase Free**, with no Google/email login. Only synthetic catalog/order
+data is available, and tickets remain **SIMULATED**, requiring a separate Confirm
+click. Railway, Google OIDC, the root Dockerfile and hosted settings are unchanged.
+**No public-demo URL exists yet; these changes have not been deployed.**
+
+OpenAI spending is **off by default**. Live mode uses `gpt-6-luna`, with at most **100
+API attempts/day shared across all visitors**, **20/session**, **3/question** and
+**512 output tokens/request**, with no SDK retries. Limits can be lowered, not raised.
+Supabase PostgreSQL holds request counters only, using an atomic protected RPC;
+synthetic tool records and tickets remain in memory. **No paid service or persistent
+disk is required.** Local ephemeral storage is never used for request counters.
+A keyless scripted fallback remains
+available with `PUBLIC_DEMO_MODE=scripted` and no paid settings or API key.
+
+**Supabase Free may pause after a week of inactivity. If Supabase is paused or
+unavailable, the public demo stops making further OpenAI requests until storage
+is restored and a new reservation succeeds.** There is no local-counter fallback,
+automatic ledger creation or automatic retry. Render sleep/restarts cannot reset
+the global allowance. Restore the same ledger; never recreate it to refill limits.
+
+### Deploy later, only after reviewing and approving these changes
+
+1. Review the diff and run the checks in
+   [PUBLIC_DEMO_DEPLOYMENT.md](docs/PUBLIC_DEMO_DEPLOYMENT.md). After separate
+   publication approval, make the reviewed revision available on a dedicated
+   branch/fork; do not deploy the current upstream revision, which lacks these files.
+   Check that publishing cannot trigger the existing Railway service's auto-deploy.
+2. In Render, create a **new Blueprint**, select that reviewed branch, and set its
+   Blueprint path to **`deployment/render-public-demo.yaml`**. Do **not** use the
+   root `render.yaml` (the older authenticated deployment) or alter Railway.
+3. Confirm one **Free Docker web service** (`plan: free`), a distinct service name, Dockerfile
+   `deployment/public-demo.Dockerfile`, build context `.`, automatic deploys off,
+   health path `/_stcore/health`, and **no disk or paid datastore**. Never attach
+   production data, an environment group, or a paid resource.
+   Creating a Blueprint starts its first deployment even with auto-deploy off;
+   do not click create/apply until deployment is separately approved.
+4. In a **new dedicated Supabase Free project**, later run the reviewed
+   `deployment/supabase-demo-limits.sql` once through its SQL Editor. This creates
+   logged tables and a protected atomic reservation function. It refuses an existing
+   schema and never resets counters. Copy the returned ledger UUID into
+   `PUBLIC_DEMO_LEDGER_ID`. Render Free has no shell; no Render initialization command
+   or volume is needed. Then configure these server environment variables:
+
+   | Variable | Value |
+   | --- | --- |
+   | `PUBLIC_DEMO` | `true` (required; missing/false refuses startup) |
+   | `APP_ENV` | `public-demo` (required; never `development` or `production`) |
+   | `PUBLIC_DEMO_MODE` | `openai` (Blueprint value; code defaults to keyless `scripted`) |
+   | `PUBLIC_DEMO_PAID_ENABLED` | `false` initially; enable only after acceptance and spending approval |
+   | `PUBLIC_DEMO_APPROVAL_UNTIL` | `0` initially; approved future Unix timestamp, at most 31 days ahead |
+   | `PUBLIC_DEMO_DAILY_REQUESTS` | `100`, range 1–100 API attempts per UTC day |
+   | `PUBLIC_DEMO_SESSION_REQUESTS` | `20`, range 1–20 API attempts per anonymous session |
+   | `SUPABASE_URL` | Exact `https://<project-ref>.supabase.co`, dedicated demo project |
+   | `PUBLIC_DEMO_LEDGER_ID` | UUID returned by the one-time SQL setup |
+   | `PORT` | `10000` (default; Render forwards HTTPS/WebSockets to this port) |
+
+   Required secrets for live use: **`OPENAI_API_KEY`** (dedicated restricted OpenAI
+   project) and **`SUPABASE_SECRET_KEY`** (backend `sb_secret_…`, not a browser key).
+   Set them **only** in this new service's Render secret environment settings.
+   No key in source, Blueprint, Docker arguments, chat or GitHub.
+   Never copy `.env.example`, Railway secrets, `DATABASE_PATH`, `HOSTED_*` or `OIDC_*`.
+5. After separate approval, create the Free resources with model spending disabled.
+   Verify account Free-plan eligibility and quotas; do not enter payment details
+   or accept an upgrade. Set the two secrets, ledger configuration, approved expiry
+   and paid-enabled flag privately, then restart. Never delete/reinitialize/restore
+   older counters to recover allowance. The guide includes pause/recovery handling.
+6. Test private-browser natural-language questions in English/Arabic, MCP grounding,
+   denied non-demo orders, ticket draft → Cancel / Confirm, quota messages and
+   restart persistence. Follow the full [guide](docs/PUBLIC_DEMO_DEPLOYMENT.md)
+   before sharing the new `https://…onrender.com` URL.
+
+Official docs checked **2026-12-19**: **Hosting and counter storage are USD 0/month
+on Render Free + Supabase Free**. Render sleeps after 15 idle minutes and may take
+about a minute to wake; its 750 monthly instance hours are workspace-wide. Supabase
+Free includes 500 MB/project and may pause after a week of inactivity; manual
+restoration is required, and automatic backups are not included. Both have quotas
+and availability limits. Render can bill bandwidth/build overages on accounts with
+payment methods: to keep hosting at $0, use a no-payment-method Free setup or stop
+if account settings cannot prevent charges. Never accept paid resources or upgrades.
+
+**OpenAI usage is separate, not free.** At 100 API calls/day with
+2,000 input + 512 output tokens/call, OpenAI is approximately **USD 1.37/30 days**
+at current Standard rates (USD 0.10/M input, 0.50/M output). This is an estimate,
+not a monetary ceiling; actual token usage and applicable prices vary.
+The enforced cap is **requests**, not invoice dollars. Recheck account pricing.
+
+Local preview (Python 3.12; no paid calls):
+
+```sh
+uv sync --frozen
+PUBLIC_DEMO=true APP_ENV=public-demo PUBLIC_DEMO_MODE=scripted .venv/bin/python -m yemen_customer_service.public_demo.launch
+# Open http://localhost:10000; this launcher binds all interfaces, so use a trusted
+# machine/firewall. Do not use the development --demo launcher for public hosting.
+```
+
+The remaining sections describe the **existing authenticated app**, not this new
+anonymous public demo.
 
 The owner reports a working Railway deployment with Google OIDC and real OpenAI
 chat. This workspace cannot independently access its health endpoint (proxy CONNECT

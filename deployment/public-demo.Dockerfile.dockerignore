@@ -1,0 +1,17 @@
+**
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!src/yemen_customer_service/
+!src/yemen_customer_service/__init__.py
+!src/yemen_customer_service/public_demo/
+!src/yemen_customer_service/public_demo/**
+!src/yemen_customer_service/storage/
+!src/yemen_customer_service/storage/**
+!src/yemen_customer_service/tool_server/
+!src/yemen_customer_service/tool_server/__init__.py
+!src/yemen_customer_service/tool_server/models.py
+!src/yemen_customer_service/tool_server/client.py
+**/__pycache__/
+**/*.pyc

@@ -41,3 +41,4 @@ coverage.xml
 
 # Deployment-authoring SDK only; never part of the Python runtime image
 .railway/node_modules/
+tests/public_demo/postgres/node_modules/
