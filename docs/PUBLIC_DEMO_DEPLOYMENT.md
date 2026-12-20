@@ -1,8 +1,10 @@
-# Free-hosted anonymous OpenAI + MCP demo (prepared, NOT deployed)
+# Free-hosted anonymous OpenAI + MCP demo — deployment guide
 
 This uses **Render Free + Supabase Free**, not a paid service/disk. It supersedes
-the earlier SQLite/paid-disk preparation. No commit,
-publication, provisioning, deployment or paid OpenAI request was performed.
+the earlier SQLite/paid-disk preparation. The existing public service is deployed;
+see [2026-12-21 hosted acceptance](PUBLIC_DEMO_ACCEPTANCE.md). The initial-install
+instructions below are not permission to recreate/reset the existing ledger.
+Hosted acceptance used real, separately billed OpenAI requests on synthetic examples.
 
 **Supabase may pause a Free project after a week of inactivity. While it is paused
 or unavailable, the public demo stops making further OpenAI requests. Only after
@@ -220,7 +222,7 @@ masquerading as a live OpenAI answer is implemented.
    reviewed revision, create Free resources and incur separately approved model costs.
    Check Railway's linked branch
    and auto-deploy settings so publication cannot deploy the existing service.
-   Prefer a dedicated reviewed branch/fork; no changes have been committed here.
+   Use the dedicated reviewed `public-demo-free` branch, never Railway's branch.
 2. After separate resource-creation approval, create a **new Supabase project in a
    Free organization**, dedicated to demo counters. Verify an available Free project
    slot and do not accept a paid upgrade/payment prompt. In its SQL Editor, review
@@ -316,12 +318,14 @@ binding, no retries/client construction before reservation, and visible pause me
 SQL tests exercise the exact migration, logged tables, transaction rollback, grants,
 daily/session caps, UTC rollover, replay, mismatched/missing ledger and rerun refusal.
 Repository-wide Ruff lint/format, dependency compatibility, whitespace, and the
-current official Render Blueprint JSON schema checks passed. No live OpenAI/Supabase
-project/account, pause/restore, real two-client contention or hosted acceptance is claimed.
+current official Render Blueprint JSON schema checks passed. Those historical
+offline checks did not establish hosted acceptance; current evidence and remaining
+limits are in [PUBLIC_DEMO_ACCEPTANCE.md](PUBLIC_DEMO_ACCEPTANCE.md).
 The unchanged existing full regression still needs Linux `fcntl`, POSIX file modes,
 `O_NOFOLLOW` and real Caddy; those Windows limitations were not bypassed.
 
-Hosted acceptance, **not performed**:
+Repeatable hosted checklist for future deployments (completed observations and
+unperformed checks for this release are distinguished in PUBLIC_DEMO_ACCEPTANCE.md):
 
 - [ ] Private/incognito URL opens with no Google/email login and visible privacy/
       simulation notices. API key never appears in page, logs or network payloads

@@ -12,9 +12,10 @@ A separate **OpenAI-powered natural-language** Streamlit + genuine MCP demo is
 prepared for **Render Free + Supabase Free**, with no Google/email login. Only synthetic catalog/order
 data is available, and tickets remain **SIMULATED**, requiring a separate Confirm
 click. Railway, Google OIDC, the root Dockerfile and hosted settings are unchanged.
-**Public URL:** https://customer-service-public-demo.onrender.com — the latest
-Arabic-first/live-mode update still requires the hosted acceptance checks below;
-source changes and passing offline tests alone do not establish visitor readiness.
+**Public URL:** https://customer-service-public-demo.onrender.com — the Arabic-first
+live demo passed the hosted functional checks on **2026-12-21**. See
+[public-demo acceptance](docs/PUBLIC_DEMO_ACCEPTANCE.md) for evidence and limitations;
+availability remains subject to free-tier sleep, storage availability and quotas.
 
 Live mode uses `gpt-6-luna`, with at most **100
 API attempts/day shared across all visitors**, **20/session**, **3/question** and
