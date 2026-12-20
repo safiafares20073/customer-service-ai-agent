@@ -15,6 +15,7 @@ from mcp import StdioServerParameters
 from openai import AsyncOpenAI
 
 from yemen_customer_service.public_demo.limits import DemoLimit, RequestLedger
+from yemen_customer_service.public_demo.presentation import notice
 from yemen_customer_service.public_demo.service import EXPECTED_TOOLS, Capacity, run_scenario
 from yemen_customer_service.public_demo.settings import paid_allowed
 from yemen_customer_service.tool_server.client import protocol_session
@@ -42,6 +43,8 @@ class LiveSession:
     history: list[dict] = field(default_factory=list)
     pending_ticket: bool = False
     ticket_done: bool = False
+    turn_tools: list[str] = field(default_factory=list)
+    last_notice: str | None = None
 
 
 def validate_question(question):
@@ -56,15 +59,27 @@ def validate_question(question):
         raise DemoLimit("privacy")
 
 
-async def answer(state: LiveSession, question: str, ledger: RequestLedger):
+async def answer(state: LiveSession, question: str, ledger: RequestLedger, *, locale="ar"):
+    if locale not in {"ar", "en"}:
+        raise DemoLimit("input")
+    state.turn_tools.clear()
+    state.last_notice = None
     params = StdioServerParameters(
         command=sys.executable,
         args=["-m", "yemen_customer_service.public_demo.server"],
         env={"PUBLIC_DEMO": "true", "APP_ENV": "public-demo", "PUBLIC_DEMO_MODE": "scripted"},
     )
     messages = [
-        {"role": "system", "content": SYSTEM},
-        *state.history[-6:],
+        {
+            "role": "system",
+            "content": SYSTEM
+            + (
+                "\nRespond in Arabic. Keep Latin product/order IDs intact."
+                if locale == "ar"
+                else "\nRespond in English."
+            ),
+        },
+        *[{"role": item["role"], "content": item["content"]} for item in state.history[-6:]],
         {"role": "user", "content": question},
     ]
     client = None
@@ -137,19 +152,15 @@ async def answer(state: LiveSession, question: str, ledger: RequestLedger):
                             raise DemoLimit("tools")
                         if name == "create_support_ticket":
                             if state.ticket_done:
-                                return (
-                                    "The sample ticket was already SIMULATED in this session. "
-                                    "No real ticket exists. تمت المحاكاة سابقاً؛ لا تذكرة حقيقية."
-                                )
+                                state.last_notice = "ticket_already"
+                                return notice("ticket_already", locale)
                             state.pending_ticket = True
-                            return (
-                                "SIMULATED ticket draft ready below. "
-                                "Review and use Confirm or Cancel. "
-                                "مسودة محاكاة جاهزة للمراجعة والتأكيد أو الإلغاء."
-                            )
+                            state.last_notice = "ticket_ready"
+                            return notice("ticket_ready", locale)
                         result = await mcp.call_tool(name, arguments)
                         if result.isError or len(json.dumps(result.structuredContent)) > 12000:
                             raise DemoLimit("tools")
+                        state.turn_tools.append(name)  # only AFTER a successful genuine MCP result
                         messages.append(message.model_dump(exclude_none=True))
                         messages.append(
                             {
@@ -180,7 +191,7 @@ async def answer(state: LiveSession, question: str, ledger: RequestLedger):
             await client.close()
 
 
-def ask(state: LiveSession, question: str, capacity: Capacity):
+def ask(state: LiveSession, question: str, capacity: Capacity, *, locale="ar"):
     validate_question(question)
     if not paid_allowed():
         raise DemoLimit("disabled")
@@ -193,17 +204,22 @@ def ask(state: LiveSession, question: str, capacity: Capacity):
     capacity.acquire()
     try:
         state.last_action = time.monotonic()
-        result = asyncio.run(answer(state, question.strip(), RequestLedger()))
+        result = asyncio.run(answer(state, question.strip(), RequestLedger(), locale=locale))
         state.history = [
             *state.history,
             {"role": "user", "content": question.strip()},
-            {"role": "assistant", "content": result},
+            {
+                "role": "assistant",
+                "content": result,
+                "notice": state.last_notice,
+                "tools": list(state.turn_tools),
+            },
         ][-12:]
     finally:
         capacity.release()
 
 
-def confirm_ticket(state: LiveSession, capacity: Capacity):
+def confirm_ticket(state: LiveSession, capacity: Capacity, *, locale="ar"):
     if not state.pending_ticket or state.ticket_done or time.time() - state.created >= 900:
         raise DemoLimit("pending")
     capacity.acquire()
@@ -216,9 +232,9 @@ def confirm_ticket(state: LiveSession, capacity: Capacity):
             *state.history,
             {
                 "role": "assistant",
-                "content": "SIMULATED ONLY — DEMO-TICKET-001. "
-                "No real support ticket created; no email sent. "
-                "محاكاة فقط؛ لا تذكرة حقيقية ولا بريد.",
+                "content": notice("ticket_done", locale),
+                "notice": "ticket_done",
+                "tools": ["create_support_ticket"],
             },
         ][-12:]
     finally:

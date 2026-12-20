@@ -29,7 +29,6 @@ def environment(monkeypatch):
         **ENV,
         "PUBLIC_DEMO_MODE": "openai",
         "PUBLIC_DEMO_PAID_ENABLED": "true",
-        "PUBLIC_DEMO_APPROVAL_UNTIL": str(int(time.time()) + 3600),
         "OPENAI_API_KEY": "fixture-secret-not-a-real-key",
         "SUPABASE_URL": "https://abcdefghijklmnopqrst.supabase.co",
         "SUPABASE_SECRET_KEY": "sb_secret_fixture-not-a-real-key",
@@ -150,7 +149,7 @@ def test_http_session_denial_is_preserved(ledger, monkeypatch):
         {"PUBLIC_DEMO_SESSION_REQUESTS": "21"},
         {"PUBLIC_DEMO_DAILY_REQUESTS": "0"},
         {"OPENAI_API_KEY": ""},
-        {"PUBLIC_DEMO_APPROVAL_UNTIL": str(int(time.time()) + 32 * 86400)},
+        {"PUBLIC_DEMO_SESSION_REQUESTS": "0"},
     ],
 )
 def test_configuration_cannot_raise_limits(changes):
@@ -222,10 +221,9 @@ async def test_model_only_proposes_and_confirm_is_no_cost(ledger, monkeypatch):
     "change",
     [
         {"PUBLIC_DEMO_PAID_ENABLED": "false"},
-        {"PUBLIC_DEMO_APPROVAL_UNTIL": "0"},
     ],
 )
-async def test_disabled_or_expired_approval_prevents_requests(ledger, monkeypatch, change):
+async def test_manual_disable_prevents_requests(ledger, monkeypatch, change):
     for key, value in change.items():
         monkeypatch.setenv(key, value)
     calls = mock_provider(monkeypatch, [])
@@ -256,9 +254,7 @@ def test_ui_ticket_cancel_confirm_and_two_session_isolation():
     app.run()
     click(app, "live_confirm")
     assert app.session_state._live_demo.ticket_done
-    assert any(
-        "SIMULATED ONLY" in entry["content"] for entry in app.session_state._live_demo.history
-    )
+    assert any("محاكاة فقط" in entry["content"] for entry in app.session_state._live_demo.history)
     other = AppTest.from_file(str(APP)).run()
     assert other.session_state._live_demo.history == []
     assert not other.session_state._live_demo.pending_ticket
@@ -266,7 +262,7 @@ def test_ui_ticket_cancel_confirm_and_two_session_isolation():
 
 def test_confirmation_and_replay_are_no_cost(monkeypatch):
     state = live.LiveSession(pending_ticket=True)
-    live.confirm_ticket(state, Capacity())
+    live.confirm_ticket(state, Capacity(), locale="en")
     assert state.ticket_done and not state.pending_ticket
     assert "SIMULATED ONLY" in state.history[-1]["content"]
     with pytest.raises(DemoLimit):
@@ -298,11 +294,12 @@ async def test_three_request_loop_cap(ledger, monkeypatch):
 
 
 def test_live_ui_input_limit_message_clear_and_no_secret(monkeypatch):
-    def limited(*args):
+    def limited(*args, **kwargs):
         raise DemoLimit("daily")
 
     monkeypatch.setattr(live, "ask", limited)
     app = AppTest.from_file(str(APP)).run()
+    app.selectbox[0].select("English").run()
     assert not app.exception
     assert not app.chat_input[0].disabled
     app.chat_input[0].set_value("What is the returns policy?").run()
@@ -329,6 +326,7 @@ def test_live_ui_natural_question_official_sdk_and_mcp(ledger, monkeypatch):
         ],
     )
     app = AppTest.from_file(str(APP)).run()
+    app.selectbox[0].select("English").run()
     app.chat_input[0].set_value("When can I return an example product?").run(timeout=45)
     assert not app.exception and not app.error
     assert "14 days" in app.session_state._live_demo.history[-1]["content"]

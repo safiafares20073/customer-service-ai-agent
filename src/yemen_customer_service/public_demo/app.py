@@ -20,18 +20,22 @@ if os.getenv("PUBLIC_DEMO_MODE", "scripted") == "scripted":
 
 from yemen_customer_service.public_demo.limits import DemoLimit  # noqa: E402
 from yemen_customer_service.public_demo.live import LiveSession, ask, confirm_ticket  # noqa: E402
-from yemen_customer_service.public_demo.server import SAMPLE_MESSAGE, SAMPLE_SUBJECT  # noqa: E402
-from yemen_customer_service.public_demo.service import Capacity  # noqa: E402
+from yemen_customer_service.public_demo.presentation import (  # noqa: E402
+    notice,
+    render_header,
+    render_message,
+    sample_draft,
+)
+from yemen_customer_service.public_demo.presentation import text as localized_text  # noqa: E402
+from yemen_customer_service.public_demo.service import EXPECTED_TOOLS, Capacity  # noqa: E402
 
-st.set_page_config(page_title="Public Customer Service MCP Demo", page_icon="🧪")
-ar = st.selectbox("Language / اللغة", ["English", "العربية"]) == "العربية"
+locale = render_header()
 
 
 def text(en, arabic):
-    return arabic if ar else en
+    return localized_text(en, arabic, locale)
 
 
-st.title(text("Customer Service AI + MCP — Public Demo", "خدمة العملاء بالذكاء الاصطناعي وMCP"))
 st.warning(
     text(
         "Synthetic demo only. OpenAI generates answers and may make mistakes. "
@@ -76,8 +80,8 @@ MESSAGES = {
         "قد يتوقف Supabase بعد أسبوع خمول؛ يجب أن يعيده المشرف للعمل.",
     ),
     "disabled": (
-        "Live demo is disabled or spending approval has expired.",
-        "العرض المباشر معطل أو انتهت موافقة الإنفاق.",
+        "Live chat is switched off by the administrator.",
+        "المحادثة المباشرة معطلة من قِبل المشرف.",
     ),
     "privacy": (
         "Use synthetic examples only; remove personal details, links and secrets.",
@@ -125,25 +129,62 @@ if not paid_allowed():
 
 for entry in state.history:
     with st.chat_message(entry["role"]):
-        st.text(entry["content"])  # no model-generated HTML/media/link requests
+        render_message(
+            notice(entry["notice"], locale) if entry.get("notice") else entry["content"], locale
+        )
+        tools = [name for name in entry.get("tools", []) if name in EXPECTED_TOOLS]
+        if tools:
+            st.caption(
+                text("MCP tools used: ", "أدوات MCP المستخدمة: ")
+                + text(" · ".join(tools), " · ".join(tools))
+            )
+
+st.caption(text("Try a sample question", "جرّب سؤالاً عن البيانات المصطنعة"))
+for label, prompt in (
+    (
+        text("Returns policy", "سياسة الإرجاع"),
+        text("What is the example store's return policy?", "ما سياسة الإرجاع في المتجر التجريبي؟"),
+    ),
+    (
+        text("Example Mouse stock", "توفر فأرة المثال"),
+        text("Is Example Mouse P-300 in stock?", "هل فأرة المثال P-300 متوفرة؟"),
+    ),
+    (
+        text("Simulate a support ticket", "محاكاة تذكرة دعم"),
+        text(
+            "Propose a simulated sample support ticket.",
+            "أريد مسودة تذكرة دعم تجريبية للمحاكاة فقط.",
+        ),
+    ),
+):
+    if st.button(label, disabled=not paid_allowed() or state.pending_ticket):
+        if execute(lambda prompt=prompt: ask(state, prompt, shared_capacity(), locale=locale)):
+            st.rerun()
 
 question = st.chat_input(
     text("Ask about the synthetic demo…", "اسأل عن العرض المصطنع…"),
     max_chars=500,
     disabled=not paid_allowed() or state.pending_ticket,
 )
-if question and execute(lambda: ask(state, question, shared_capacity())):
+if question and execute(lambda: ask(state, question, shared_capacity(), locale=locale)):
     st.rerun()
 
 if state.pending_ticket:
     st.subheader(text("SIMULATED ticket draft — fixed sample", "مسودة محاكاة — عينة ثابتة"))
-    st.text(SAMPLE_SUBJECT)
-    st.text(SAMPLE_MESSAGE)
+    subject, message = sample_draft(locale)
+    render_message(subject, locale)
+    render_message(message, locale)
+    st.caption(
+        text(
+            "Fixed synthetic sample only. Confirming sends no email and creates no real ticket.",
+            "عينة مصطنعة ثابتة فقط. التأكيد لا يرسل بريداً ولا ينشئ تذكرة حقيقية.",
+        )
+    )
     if st.button(text("Cancel", "إلغاء"), key="live_cancel"):
         state.pending_ticket = False
         st.rerun()
     if st.button(text("Confirm SIMULATED ticket", "تأكيد تذكرة المحاكاة"), key="live_confirm"):
-        if execute(lambda: confirm_ticket(state, shared_capacity())):
+        if execute(lambda: confirm_ticket(state, shared_capacity(), locale=locale)):
             st.rerun()
 
 if st.button(text("Clear conversation", "مسح المحادثة"), key="live_clear"):

@@ -210,6 +210,7 @@ def test_ui_anonymous_cancel_confirm_clear_and_isolation(monkeypatch):
 
     monkeypatch.setattr(service, "run_scenario", fake)
     app = AppTest.from_file(str(APP)).run()
+    app.selectbox[0].select("English").run()
     assert not app.exception
     assert not app.text_input and not app.chat_input
     assert "SCRIPTED DEMO" in app.warning[0].value

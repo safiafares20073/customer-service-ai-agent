@@ -7,7 +7,7 @@ publication, provisioning, deployment or paid OpenAI request was performed.
 **Supabase may pause a Free project after a week of inactivity. While it is paused
 or unavailable, the public demo stops making further OpenAI requests. Only after
 the administrator restores the same database and a new reservation succeeds can
-OpenAI interaction resume (provided spending approval is still valid). There is
+OpenAI interaction resume (provided the manual live switch is enabled). There is
 no local SQLite/in-memory-counter fallback, automatic recreation or retry.**
 
 ```text
@@ -67,7 +67,7 @@ exceptions, raw tool arguments, secret values or accounting internals.
 | Shared active question/confirmation | One at a time, plus 60 operations/hour |
 | Active question / SDK request timeout | 60 seconds plus MCP cleanup / 15 seconds |
 | Automatic SDK retries / model fallback | None / none |
-| Approval duration | Explicit expiry, at most 31 days ahead |
+| Live-mode duration | No automatic approval expiry; stays on until manually disabled |
 
 **The hard allowance is requests, not USD.** Requests include errors, failures,
 timeouts, interrupted calls and calls with unknown token usage. Each attempt is
@@ -82,7 +82,7 @@ The third call disallows more tools; model violation stops rather than looping.
 Only validated, allowlisted MCP calls execute, at most two reads per question.
 
 Limits messages distinguish daily exhaustion (return after 00:00 UTC), session
-exhaustion/expiry, disabled/expired approval and cooldown. Clear Conversation clears
+exhaustion/session expiry, manual disable and cooldown. Clear Conversation clears
 content/consent but **preserves session identity/counters**. New browser sessions
 can evade a per-session allowance because there is no login; the **shared durable
 daily cap still applies**. This is not per-human identification or DoS protection.
@@ -126,8 +126,7 @@ Set these values only on the **new** public-demo service:
 | `PUBLIC_DEMO` | Required exact `true` |
 | `APP_ENV` | Required exact `public-demo` |
 | `PUBLIC_DEMO_MODE` | `openai` in the Blueprint; code defaults to keyless `scripted` |
-| `PUBLIC_DEMO_PAID_ENABLED` | `false` initially; explicit `true` after spending approval |
-| `PUBLIC_DEMO_APPROVAL_UNTIL` | `0` initially; future Unix timestamp, at most 31 days ahead |
+| `PUBLIC_DEMO_PAID_ENABLED` | Live Blueprint uses `true`; manual `false` stops further paid requests. Missing flag defaults to false. |
 | `PUBLIC_DEMO_DAILY_REQUESTS` | Default/max `100`, integer 1–100 |
 | `PUBLIC_DEMO_SESSION_REQUESTS` | Default/max `20`, integer 1–20 |
 | `PORT` | `10000` default; Render routes HTTPS/WSS to it |
@@ -234,15 +233,18 @@ masquerading as a live OpenAI answer is implemented.
    `/_stcore/health`, Dockerfile `deployment/public-demo.Dockerfile`, context `.`,
    no Docker Command override, no production network datastores or environment groups.
    Blueprint creation causes its initial deploy even with auto-deploy disabled.
-4. Only after deployment approval, create the Free service with model paid flag
-   **false**, approval **0**, and no secrets initially. Page/health needs no database
+4. Only after deployment approval, bootstrap a new unconfigured service with the model
+   flag explicitly overridden to **false** (the reviewed live Blueprint requests true).
+   Page/health needs no database
    connection while spending is disabled. There is **no Render shell/initialization
    command**: SQL setup happens only in Supabase's dashboard.
 5. Privately add `OPENAI_API_KEY` from a **dedicated** restricted OpenAI project and
    `SUPABASE_SECRET_KEY` from this new counter-only project's API Keys settings.
    Set `SUPABASE_URL` and the expected `PUBLIC_DEMO_LEDGER_ID` together.
-   Configure lower daily/session caps if desired, an approved future expiry
-   timestamp (prefer a short review window), and only then set paid-enabled true.
+   Configure lower daily/session caps if desired, and then set paid-enabled true.
+   Live mode now stays enabled until manually switched off, with no approval timer.
+   Daily allowances renew at 00:00 UTC, so costs can continue daily while enabled;
+   this is not a lifetime cost cap. Keep provider alerts/limits and monitor usage.
    Save and restart/deploy the service to apply environment changes. No CLI secret
    arguments, key in terminal history or key printout is required.
 6. Complete acceptance below, starting with one explicitly approved paid question.
@@ -250,8 +252,8 @@ masquerading as a live OpenAI answer is implemented.
    only the administrator needs hosting/OpenAI accounts. Do not alter Google OAuth
    callbacks, Railway data, the existing paid gate or original USD 3 allowance.
 7. Emergency stop: set this service's paid-enabled false and restart, revoke its
-   dedicated API key, or suspend the service. Approval expiry blocks further
-   reservations. An in-flight request can still be charged; never refund/reset its
+   dedicated API key, or suspend the service. There is no automatic approval expiry.
+   An in-flight request can still be charged; never refund/reset its
    reservation. Retain the Supabase ledger for audit/reconciliation.
 
 If using a manual Docker Web Service instead, match all the above values before
@@ -271,7 +273,7 @@ schema and counter data survived. Do not delete/reinitialize tables, choose a ne
 project, disable quota checks, restore stale counters or upgrade to bypass this.
 If counters are missing/uncertain, keep model spending disabled pending reconciliation.
 After a normal same-ledger restore, the next visitor request can proceed only if
-reservation succeeds and approval/limits still permit it. There is no automatic
+reservation succeeds and the manual switch/limits still permit it. There is no automatic
 OpenAI retry, refund or model call triggered by restoration/health checks.
 
 ## Offline verification and acceptance
@@ -333,10 +335,32 @@ Hosted acceptance, **not performed**:
       Two concurrent real clients cannot oversubscribe a low daily limit.
 - [ ] Clear preserves session ID/count. Two browsers have isolated conversations.
 - [ ] Paused/unavailable Supabase, missing/wrong ledger, invalid permissions/key,
-      uncertain RPC result and disabled/expired approval prevent paid requests.
+      uncertain RPC result and manual disable prevent paid requests.
       Restore the same Free project and verify counts are preserved before resuming.
       No automatic fallback, reinitialization or retry enables spending.
 - [ ] HTTPS/WSS, health, mobile layout and private-file/MCP route denials pass;
       production Railway still has its original Google sign-in behavior.
 - [ ] Record reviewed revision, actual pricing, region, memory/latency, counters and
       observed OpenAI usage before claiming public availability or a verified bill.
+
+## Arabic-first visitor update
+
+The public demo defaults to Arabic with page, controls, chat input, alerts and ticket
+review laid out RTL. Trusted interface Latin runs (MCP, IDs, numbers) use Unicode
+isolation rather than bidi overrides. English mode is LTR. Visitor/model content is
+HTML-escaped and rendered as plain text, never as model Markdown/links/media. The
+language switch updates all interface copy, fixed ticket text and trusted status
+messages, and controls future model-answer language. It does not silently translate
+old chat (which would need extra API calls), reset session identity or refill quotas.
+
+Only successful genuine MCP invocations generate the displayed tool-name receipts;
+ticket proposals have no write receipt until the separate Confirm button succeeds.
+No raw tool arguments, wire references, API accounting or credentials are displayed.
+
+Update the **existing** service only from `public-demo-free`. Confirm presence of
+`OPENAI_API_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_URL`, `PUBLIC_DEMO_LEDGER_ID` without
+revealing values, remove the obsolete approval-deadline environment variable, and
+set the live flag true. Do not touch `main`, Railway or Google OIDC. Before calling
+the update ready, require hosted Arabic and English questions grounded in MCP,
+localized RTL/LTR controls, simulated ticket proposal/cancel/confirm, safe quota
+failures and health. Record any account/network/provider blockers honestly.

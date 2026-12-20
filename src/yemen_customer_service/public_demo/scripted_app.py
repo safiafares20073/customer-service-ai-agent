@@ -2,26 +2,28 @@
 
 import streamlit as st
 
-from yemen_customer_service.public_demo.server import SAMPLE_MESSAGE, SAMPLE_SUBJECT
+from yemen_customer_service.public_demo.presentation import (
+    render_header,
+    render_message,
+    sample_draft,
+)
+from yemen_customer_service.public_demo.presentation import text as localized_text
 from yemen_customer_service.public_demo.service import Capacity, DemoSession, perform
 from yemen_customer_service.public_demo.settings import validate_environment
 
-st.set_page_config(page_title="Public Customer Service MCP Demo", page_icon="🧪")
 try:
     validate_environment()
 except (ValueError, TypeError):
     st.error("Public demo configuration is unavailable.")
     st.stop()
 
-locale = st.selectbox("Language / اللغة", ["English", "العربية"])
-ar = locale == "العربية"
+locale = render_header(scripted=True)
 
 
 def text(en, arabic):
-    return arabic if ar else en
+    return localized_text(en, arabic, locale)
 
 
-st.title(text("Customer Service MCP — Public Demo", "خدمة العملاء MCP — عرض عام"))
 st.warning(
     text(
         "SCRIPTED DEMO · Synthetic data only · No sign-in · No live AI model. "
@@ -87,8 +89,9 @@ if st.button(
 
 if state.pending_ticket:
     st.subheader(text("SIMULATED ticket draft", "مسودة تذكرة محاكاة"))
-    st.text(SAMPLE_SUBJECT)
-    st.text(SAMPLE_MESSAGE)
+    subject, message = sample_draft(locale)
+    render_message(subject, locale)
+    render_message(message, locale)
     st.caption(text("Fixed synthetic sample; nothing will be sent.", "عينة مصطنعة؛ لن يُرسل شيء."))
     if st.button(text("Cancel", "إلغاء"), key="cancel_ticket"):
         state.pending_ticket = False

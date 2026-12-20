@@ -68,7 +68,7 @@ class RequestLedger:
                 raise DemoLimit(body["outcome"])
         except (httpx.HTTPError, ValueError, TypeError, KeyError):
             raise DemoLimit("ledger") from None
-        # Approval may have expired while waiting for storage. Count the reserved
-        # attempt, but don't allow a subsequent paid request in that case.
+        # Honor a manual disable while waiting for storage. The reservation is
+        # retained; a toggle never refunds quota or restarts an allowance.
         if not paid_allowed():
             raise DemoLimit("disabled")

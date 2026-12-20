@@ -2,7 +2,6 @@
 
 import os
 import re
-import time
 from collections.abc import Mapping
 from uuid import UUID
 
@@ -71,9 +70,6 @@ def validate_environment(env: Mapping[str, str] | None = None) -> int:
         ):
             if not 1 <= int(env.get(name, str(maximum))) <= maximum:
                 raise ValueError("Request limit outside fixed bounds")
-        expiry = int(env.get("PUBLIC_DEMO_APPROVAL_UNTIL", "0"))
-        if expiry < 0 or expiry > time.time() + 31 * 86400:
-            raise ValueError("Approval must expire within 31 days")
     port = int(env.get("PORT", "10000"))
     if not 1024 <= port <= 65535 or port in {18012, 18013, 19099}:
         raise ValueError("Invalid public port")
@@ -85,5 +81,4 @@ def paid_allowed():
     return (
         os.getenv("PUBLIC_DEMO_MODE") == "openai"
         and os.getenv("PUBLIC_DEMO_PAID_ENABLED") == "true"
-        and time.time() < int(os.getenv("PUBLIC_DEMO_APPROVAL_UNTIL", "0"))
     )

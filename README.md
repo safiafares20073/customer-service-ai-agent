@@ -12,9 +12,11 @@ A separate **OpenAI-powered natural-language** Streamlit + genuine MCP demo is
 prepared for **Render Free + Supabase Free**, with no Google/email login. Only synthetic catalog/order
 data is available, and tickets remain **SIMULATED**, requiring a separate Confirm
 click. Railway, Google OIDC, the root Dockerfile and hosted settings are unchanged.
-**No public-demo URL exists yet; these changes have not been deployed.**
+**Public URL:** https://customer-service-public-demo.onrender.com — the latest
+Arabic-first/live-mode update still requires the hosted acceptance checks below;
+source changes and passing offline tests alone do not establish visitor readiness.
 
-OpenAI spending is **off by default**. Live mode uses `gpt-6-luna`, with at most **100
+Live mode uses `gpt-6-luna`, with at most **100
 API attempts/day shared across all visitors**, **20/session**, **3/question** and
 **512 output tokens/request**, with no SDK retries. Limits can be lowered, not raised.
 Supabase PostgreSQL holds request counters only, using an atomic protected RPC;
@@ -22,6 +24,19 @@ synthetic tool records and tickets remain in memory. **No paid service or persis
 disk is required.** Local ephemeral storage is never used for request counters.
 A keyless scripted fallback remains
 available with `PUBLIC_DEMO_MODE=scripted` and no paid settings or API key.
+
+Arabic is the default, with RTL layout and isolated Latin identifiers such as MCP;
+English switches the UI to LTR. The switch updates controls, notices and ticket
+review, and sets the language of future answers without charging to translate old
+messages. Visitor/model history remains as originally written. Successful MCP
+calls show safe tool-name receipts, never raw arguments, credentials or debug data.
+
+With `PUBLIC_DEMO_PAID_ENABLED=true`, live chat stays enabled **until manually
+disabled**. There is no automatic approval expiry. The code still defaults a
+missing flag to false and fails closed without valid configuration/storage.
+OpenAI spending can recur every UTC day while enabled; the daily cap is not a
+lifetime dollar budget. Disable by setting the flag to `false` and restarting,
+revoking the dedicated key, or suspending the service.
 
 **Supabase Free may pause after a week of inactivity. If Supabase is paused or
 unavailable, the public demo stops making further OpenAI requests until storage
@@ -57,8 +72,7 @@ the global allowance. Restore the same ledger; never recreate it to refill limit
    | `PUBLIC_DEMO` | `true` (required; missing/false refuses startup) |
    | `APP_ENV` | `public-demo` (required; never `development` or `production`) |
    | `PUBLIC_DEMO_MODE` | `openai` (Blueprint value; code defaults to keyless `scripted`) |
-   | `PUBLIC_DEMO_PAID_ENABLED` | `false` initially; enable only after acceptance and spending approval |
-   | `PUBLIC_DEMO_APPROVAL_UNTIL` | `0` initially; approved future Unix timestamp, at most 31 days ahead |
+   | `PUBLIC_DEMO_PAID_ENABLED` | `true` in the reviewed live Blueprint; use `false` for unconfigured bootstrap or manual shutdown |
    | `PUBLIC_DEMO_DAILY_REQUESTS` | `100`, range 1–100 API attempts per UTC day |
    | `PUBLIC_DEMO_SESSION_REQUESTS` | `20`, range 1–20 API attempts per anonymous session |
    | `SUPABASE_URL` | Exact `https://<project-ref>.supabase.co`, dedicated demo project |
@@ -72,13 +86,19 @@ the global allowance. Restore the same ledger; never recreate it to refill limit
    Never copy `.env.example`, Railway secrets, `DATABASE_PATH`, `HOSTED_*` or `OIDC_*`.
 5. After separate approval, create the Free resources with model spending disabled.
    Verify account Free-plan eligibility and quotas; do not enter payment details
-   or accept an upgrade. Set the two secrets, ledger configuration, approved expiry
+   or accept an upgrade. Set the two secrets, ledger configuration
    and paid-enabled flag privately, then restart. Never delete/reinitialize/restore
    older counters to recover allowance. The guide includes pause/recovery handling.
 6. Test private-browser natural-language questions in English/Arabic, MCP grounding,
    denied non-demo orders, ticket draft → Cancel / Confirm, quota messages and
    restart persistence. Follow the full [guide](docs/PUBLIC_DEMO_DEPLOYMENT.md)
    before sharing the new `https://…onrender.com` URL.
+
+For the existing demo, deploy **only `public-demo-free`** to
+`customer-service-public-demo`, verify the four required variable names without
+revealing their values, remove any obsolete approval-deadline variable, and enable
+the manual flag. Do not modify `main`, the root Dockerfile, Railway, Google OIDC,
+the hosted invitation list, existing data or the original production paid allowance.
 
 Official docs checked **2026-12-19**: **Hosting and counter storage are USD 0/month
 on Render Free + Supabase Free**. Render sleeps after 15 idle minutes and may take

@@ -113,11 +113,12 @@ def test_pause_message_is_visible(monkeypatch):
 
     from tests.public_demo.test_public_demo import APP
 
-    def unavailable(*args):
+    def unavailable(*args, **kwargs):
         raise DemoLimit("ledger")
 
     monkeypatch.setattr(live, "ask", unavailable)
     app = AppTest.from_file(str(APP)).run()
+    app.selectbox[0].select("English").run()
     app.chat_input[0].set_value("What is in stock?").run()
     assert "Further OpenAI requests are blocked" in app.error[0].value
     assert "week of inactivity" in app.error[0].value
@@ -162,9 +163,9 @@ async def test_storage_failure_blocks_tool_followup_without_extra_openai_call(mo
     assert len(posts) == 2 and len(calls) == 1
 
 
-async def test_expiry_during_reservation_prevents_openai(monkeypatch):
+async def test_manual_disable_during_reservation_prevents_openai(monkeypatch):
     def rpc(request):
-        monkeypatch.setenv("PUBLIC_DEMO_APPROVAL_UNTIL", "0")
+        monkeypatch.setenv("PUBLIC_DEMO_PAID_ENABLED", "false")
         return httpx.Response(200, json=response_for(request))
 
     ledger = RequestLedger(transport=httpx.MockTransport(rpc))

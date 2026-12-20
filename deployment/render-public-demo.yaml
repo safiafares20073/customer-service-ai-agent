@@ -21,9 +21,7 @@ services:
       - key: PUBLIC_DEMO_MODE
         value: openai
       - key: PUBLIC_DEMO_PAID_ENABLED
-        value: "false"
-      - key: PUBLIC_DEMO_APPROVAL_UNTIL
-        value: "0"
+        value: "true"
       - key: PUBLIC_DEMO_DAILY_REQUESTS
         value: "100"
       - key: PUBLIC_DEMO_SESSION_REQUESTS
